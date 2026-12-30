@@ -1474,7 +1474,7 @@ table.inv-log td.pos{ color:var(--positive); } table.inv-log td.neg{ color:var(-
 <input type="date" id="__hidden-date-picker" tabindex="-1" aria-hidden="true" style="position:fixed; top:-9999px; left:-9999px; opacity:0; pointer-events:none;">
 
 <script>
-const scriptURL = 'https://script.google.com/macros/s/AKfycbxE1WB-SUPYvSqE2JnGE5KXJM90F7DG5t7EpQiU-jZ-lL-gDKxK8Whx5r1oz9XpQh9qCw/exec';
+const scriptURL = 'https://script.google.com/macros/s/AKfycbwSlZho7WM_Sy4XmuRj5ijidaZoHJMtXcJuNaB2AL4hAgFnMKTAes_iSQOqAtvy-6f_/exec';
 
 const SHOP = {
   nameEn: 'AL-FAREEDA OPTICALS',
@@ -1719,17 +1719,41 @@ function refreshDashboard(){
 
 const CACHE_MS = 180000;
 const __cache = {};
-async function fetchCloud(type, forceRefresh = false){
-  const now = Date.now();
-  if (!forceRefresh && __cache[type] && (now - __cache[type].ts) < CACHE_MS){
-    return __cache[type].data;
+const AUTH_TYPES = new Set(['Users', 'Staff', 'Auth']); // match your auth sheet names if different
+
+function getCloudBranch(type) {
+  if (AUTH_TYPES.has(type)) return '';
+  try {
+    const user = JSON.parse(sessionStorage.getItem('alfareeda_user') || 'null');
+    if (!user) return '';
+    if (user.role === 'Manager') return 'ALL';
+    return String(user.activeBranch || user.branch || '').trim();
+  } catch (e) {
+    return '';
   }
-  const res = await fetch(scriptURL + '?type=' + encodeURIComponent(type));
+}
+
+async function fetchCloud(type, forceRefresh = false) {
+  const now = Date.now();
+  const branch = getCloudBranch(type);
+  const cacheKey = branch ? `${type}::${branch}` : type;
+
+  if (!forceRefresh && __cache[cacheKey] && (now - __cache[cacheKey].ts) < CACHE_MS) {
+    return __cache[cacheKey].data;
+  }
+
+  let url = scriptURL + '?type=' + encodeURIComponent(type);
+  if (branch) {
+    url += '&branch=' + encodeURIComponent(branch);
+  }
+
+  const res = await fetch(url);
   const data = await res.json();
-  __cache[type] = { data, ts: now };
+  __cache[cacheKey] = { data, ts: now };
   return data;
 }
-function invalidateCache(){
+
+function invalidateCache() {
   Object.keys(__cache).forEach(k => delete __cache[k]);
 }
 
